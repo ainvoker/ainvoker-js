@@ -1,4 +1,4 @@
-# @ainvoker/sdk
+# ainvoker
 
 Official TypeScript/JavaScript SDK for the AInvoker AI gateway.
 
