@@ -1,21 +1,21 @@
 import { HttpClient } from "./http.js"
 import { TextResource } from "./resources/text.js"
-import type { AinvokerOptions } from "./types.js"
+import type { AInvokerOptions } from "./types.js"
 
-const DEFAULT_BASE_URL = "http://localhost:3000"
+const DEFAULT_BASE_URL = "https://ainvoker-api.onrender.com"
 
 /**
  * Official AInvoker SDK client.
  *
- * Use modality namespaces such as {@link Ainvoker.text} for gateway calls.
+ * Use modality namespaces such as {@link AInvoker.text} for gateway calls.
  */
-export class Ainvoker {
+export class AInvoker {
   /** Text modality (`/v1/text/...`). */
   readonly text: TextResource
 
-  constructor(options: AinvokerOptions) {
+  constructor(options: AInvokerOptions) {
     if (!options.apiKey || options.apiKey.trim().length === 0) {
-      throw new Error("Ainvoker: apiKey is required")
+      throw new Error("AInvoker: apiKey is required")
     }
 
     const http = new HttpClient({

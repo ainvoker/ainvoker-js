@@ -1,5 +1,6 @@
+import "dotenv/config"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { Ainvoker, AinvokerError, isAinvokerError } from "../src/index.js"
+import { AInvoker, AInvokerError, isAInvokerError } from "../src/index.js"
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -27,7 +28,7 @@ describe("ai.text.chat", () => {
     )
     vi.stubGlobal("fetch", fetchMock)
 
-    const ai = new Ainvoker({
+    const ai = new AInvoker({
       apiKey: "ain_test_key",
       baseUrl: "http://localhost:3000",
     })
@@ -75,13 +76,13 @@ describe("ai.text.chat", () => {
     )
     vi.stubGlobal("fetch", fetchMock)
 
-    const ai = new Ainvoker({ apiKey: "ain_test_key" })
+    const ai = new AInvoker({ apiKey: "ain_test_key" })
     await ai.text.chat({
       model: "openai/gpt-4o-mini",
       messages: [{ role: "user", content: "Hi" }],
     })
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("http://localhost:3000/v1/text/chat")
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${process.env.AINVOKER_BASE_URL}/v1/text/chat`)
   })
 
   it("strips trailing slashes from baseUrl", async () => {
@@ -97,7 +98,7 @@ describe("ai.text.chat", () => {
     )
     vi.stubGlobal("fetch", fetchMock)
 
-    const ai = new Ainvoker({
+    const ai = new AInvoker({
       apiKey: "ain_test_key",
       baseUrl: "http://localhost:3000///",
     })
@@ -109,7 +110,7 @@ describe("ai.text.chat", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("http://localhost:3000/v1/text/chat")
   })
 
-  it("throws AinvokerError on API error bodies", async () => {
+  it("throws AInvokerError on API error bodies", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -120,7 +121,7 @@ describe("ai.text.chat", () => {
       ),
     )
 
-    const ai = new Ainvoker({ apiKey: "ain_bad" })
+    const ai = new AInvoker({ apiKey: "ain_bad" })
 
     let caught: unknown
     try {
@@ -132,10 +133,10 @@ describe("ai.text.chat", () => {
       caught = error
     }
 
-    expect(isAinvokerError(caught)).toBe(true)
-    expect(caught).toBeInstanceOf(AinvokerError)
+    expect(isAInvokerError(caught)).toBe(true)
+    expect(caught).toBeInstanceOf(AInvokerError)
     expect(caught).toMatchObject({
-      name: "AinvokerError",
+      name: "AInvokerError",
       status: 401,
       code: "UNAUTHORIZED",
       message: "API key required",
@@ -160,7 +161,7 @@ describe("ai.text.chat", () => {
       )
     vi.stubGlobal("fetch", fetchMock)
 
-    const ai = new Ainvoker({ apiKey: "ain_test_key" })
+    const ai = new AInvoker({ apiKey: "ain_test_key" })
     const params = {
       model: "openai/gpt-4o-mini" as const,
       messages: [{ role: "user" as const, content: "Hi" }],
@@ -179,7 +180,7 @@ describe("ai.text.chat", () => {
   it("falls back to HTTP_ERROR when the error body is missing", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 503 })))
 
-    const ai = new Ainvoker({ apiKey: "ain_test_key" })
+    const ai = new AInvoker({ apiKey: "ain_test_key" })
 
     await expect(
       ai.text.chat({
@@ -204,7 +205,7 @@ describe("ai.text.chat", () => {
       ),
     )
 
-    const ai = new Ainvoker({ apiKey: "ain_test_key" })
+    const ai = new AInvoker({ apiKey: "ain_test_key" })
 
     await expect(
       ai.text.chat({
@@ -220,7 +221,7 @@ describe("ai.text.chat", () => {
   it("throws INVALID_RESPONSE when the success envelope is missing", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ ok: true })))
 
-    const ai = new Ainvoker({ apiKey: "ain_test_key" })
+    const ai = new AInvoker({ apiKey: "ain_test_key" })
 
     await expect(
       ai.text.chat({
@@ -237,7 +238,7 @@ describe("ai.text.chat", () => {
   it("throws NETWORK_ERROR when fetch rejects", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")))
 
-    const ai = new Ainvoker({ apiKey: "ain_test_key" })
+    const ai = new AInvoker({ apiKey: "ain_test_key" })
 
     await expect(
       ai.text.chat({
@@ -252,6 +253,6 @@ describe("ai.text.chat", () => {
   })
 
   it("rejects an empty apiKey", () => {
-    expect(() => new Ainvoker({ apiKey: "   " })).toThrow(/apiKey is required/)
+    expect(() => new AInvoker({ apiKey: "   " })).toThrow(/apiKey is required/)
   })
 })

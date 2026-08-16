@@ -13,9 +13,9 @@ Requires Node.js 18+ (native `fetch`).
 ## Quick start
 
 ```ts
-import { Ainvoker, isAinvokerError } from "ainvoker"
+import { AInvoker, isAInvokerError } from "ainvoker"
 
-const ai = new Ainvoker({
+const ai = new AInvoker({
   apiKey: process.env.AINVOKER_API_KEY!,
   // optional — defaults to http://localhost:3000
   // baseUrl: "https://api.example.com",
@@ -28,7 +28,7 @@ try {
   })
   console.log(result.message.content)
 } catch (error) {
-  if (isAinvokerError(error)) {
+  if (isAInvokerError(error)) {
     console.error(error.status, error.code, error.message)
   } else {
     throw error

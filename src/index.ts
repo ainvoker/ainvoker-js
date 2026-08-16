@@ -1,8 +1,8 @@
-export { Ainvoker } from "./client.js"
-export { AinvokerError, isAinvokerError } from "./errors.js"
-export type { AinvokerErrorCode } from "./errors.js"
+export { AInvoker } from "./client.js"
+export { AInvokerError, isAInvokerError } from "./errors.js"
+export type { AInvokerErrorCode } from "./errors.js"
 export type {
-  AinvokerOptions,
+  AInvokerOptions,
   ChatMessage,
   ChatUsage,
   TextChatParams,

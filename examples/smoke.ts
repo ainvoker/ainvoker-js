@@ -10,7 +10,7 @@
  *   AINVOKER_API_KEY=ain_... npm run smoke
  */
 import "dotenv/config"
-import { Ainvoker, isAinvokerError } from "../src/index.js"
+import { AInvoker, isAInvokerError } from "../src/index.js"
 
 const apiKey = process.env.AINVOKER_API_KEY
 const baseUrl = process.env.AINVOKER_BASE_URL
@@ -24,7 +24,7 @@ async function main() {
     process.exit(1)
   }
 
-  const ai = new Ainvoker({
+  const ai = new AInvoker({
     apiKey,
     ...(baseUrl ? { baseUrl } : {}),
   })
@@ -45,8 +45,8 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  if (isAinvokerError(error)) {
-    console.error(`AinvokerError [${error.status}] ${error.code}: ${error.message}`)
+  if (isAInvokerError(error)) {
+    console.error(`AInvokerError [${error.status}] ${error.code}: ${error.message}`)
   } else {
     console.error(error)
   }

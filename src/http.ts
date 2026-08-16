@@ -1,5 +1,5 @@
-import { AinvokerError } from "./errors.js"
-import type { AinvokerErrorCode } from "./errors.js"
+import { AInvokerError } from "./errors.js"
+import type { AInvokerErrorCode } from "./errors.js"
 import type { DataEnvelope } from "./types.js"
 
 export interface HttpClientOptions {
@@ -11,7 +11,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object"
 }
 
-function parseErrorPayload(json: unknown): { code: AinvokerErrorCode; message: string } | null {
+function parseErrorPayload(json: unknown): { code: AInvokerErrorCode; message: string } | null {
   if (!isRecord(json) || !isRecord(json.error)) {
     return null
   }
@@ -54,7 +54,7 @@ export class HttpClient {
       })
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Network request failed"
-      throw new AinvokerError(0, "NETWORK_ERROR", message)
+      throw new AInvokerError(0, "NETWORK_ERROR", message)
     }
 
     const text = await response.text()
@@ -63,7 +63,7 @@ export class HttpClient {
       try {
         json = JSON.parse(text) as unknown
       } catch {
-        throw new AinvokerError(
+        throw new AInvokerError(
           response.status,
           "INVALID_RESPONSE",
           "Response body was not valid JSON",
@@ -74,7 +74,7 @@ export class HttpClient {
 
     if (!response.ok) {
       const parsed = parseErrorPayload(json)
-      throw new AinvokerError(
+      throw new AInvokerError(
         response.status,
         parsed?.code ?? "HTTP_ERROR",
         parsed?.message ?? `Request failed with status ${response.status}`,
@@ -83,7 +83,7 @@ export class HttpClient {
     }
 
     if (!hasDataEnvelope(json)) {
-      throw new AinvokerError(
+      throw new AInvokerError(
         response.status,
         "INVALID_RESPONSE",
         "Response missing data envelope",

@@ -1,7 +1,7 @@
 /**
- * Client configuration for {@link Ainvoker}.
+ * Client configuration for {@link AInvoker}.
  */
-export interface AinvokerOptions {
+export interface AInvokerOptions {
   /**
    * Project API key (`ain_…`).
    * Sent as `Authorization: Bearer <apiKey>`.
