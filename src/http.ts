@@ -1,6 +1,6 @@
 import { AInvokerError } from "./errors.js"
 import type { AInvokerErrorCode } from "./errors.js"
-import type { DataEnvelope, TextStreamEvent } from "./types.js"
+import type { DataEnvelope, TextStreamEvent, ToolCall } from "./types.js"
 
 export interface HttpClientOptions {
   apiKey: string
@@ -26,6 +26,23 @@ function hasDataEnvelope(json: unknown): json is DataEnvelope<unknown> {
   return isRecord(json) && "data" in json
 }
 
+function parseToolCall(value: unknown): ToolCall | null {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.name !== "string" ||
+    !isRecord(value.arguments) ||
+    Array.isArray(value.arguments)
+  ) {
+    return null
+  }
+  const call: ToolCall = { id: value.id, name: value.name, arguments: value.arguments }
+  if (isRecord(value.providerMetadata) && !Array.isArray(value.providerMetadata)) {
+    call.providerMetadata = value.providerMetadata
+  }
+  return call
+}
+
 function mapSseEvent(eventName: string, data: unknown): TextStreamEvent | null {
   if (!isRecord(data)) {
     return null
@@ -45,14 +62,31 @@ function mapSseEvent(eventName: string, data: unknown): TextStreamEvent | null {
     return null
   }
 
+  if (eventName === "tool_call") {
+    const call = parseToolCall(data)
+    return call ? { type: "tool_call", ...call } : null
+  }
+
   if (eventName === "done") {
     if (
       isRecord(data.message) &&
-      (data.message.role === "system" ||
-        data.message.role === "user" ||
-        data.message.role === "assistant") &&
+      data.message.role === "assistant" &&
       typeof data.message.content === "string"
     ) {
+      let toolCalls: ToolCall[] | undefined
+      if (data.message.toolCalls !== undefined) {
+        if (!Array.isArray(data.message.toolCalls)) {
+          return null
+        }
+        toolCalls = []
+        for (const raw of data.message.toolCalls) {
+          const call = parseToolCall(raw)
+          if (!call) {
+            return null
+          }
+          toolCalls.push(call)
+        }
+      }
       const usage =
         data.usage === null
           ? null
@@ -69,8 +103,9 @@ function mapSseEvent(eventName: string, data: unknown): TextStreamEvent | null {
       return {
         type: "done",
         message: {
-          role: data.message.role,
+          role: "assistant",
           content: data.message.content,
+          ...(toolCalls ? { toolCalls } : {}),
         },
         usage,
       }

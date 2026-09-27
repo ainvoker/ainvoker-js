@@ -1,3 +1,4 @@
+import { ActionResource } from "./actions.js"
 import { HttpClient } from "./http.js"
 import { TextResource } from "./resources/text.js"
 import type { AInvokerOptions } from "./types.js"
@@ -13,6 +14,9 @@ export class AInvoker {
   /** Text modality (`/v1/text/...`). */
   readonly text: TextResource
 
+  /** Actions: tools with a method that runs in your app (`ai.action.define`). */
+  readonly action: ActionResource
+
   constructor(options: AInvokerOptions) {
     if (!options.apiKey || options.apiKey.trim().length === 0) {
       throw new Error("AInvoker: apiKey is required")
@@ -24,5 +28,6 @@ export class AInvoker {
     })
 
     this.text = new TextResource(http)
+    this.action = new ActionResource()
   }
 }

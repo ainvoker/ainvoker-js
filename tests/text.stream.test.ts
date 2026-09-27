@@ -129,6 +129,52 @@ describe("ai.text.stream", () => {
     })
   })
 
+  it("sends tools and tool messages, and parses tool_call events", async () => {
+    const call = { id: "call_abc", name: "get_weather", arguments: { city: "Manila" } }
+    const toolSse = [
+      'event: meta\ndata: {"id":"req_tool","model":"openai/gpt-4o-mini"}\n\n',
+      `event: tool_call\ndata: ${JSON.stringify(call)}\n\n`,
+      `event: done\ndata: ${JSON.stringify({
+        message: { role: "assistant", content: "", toolCalls: [call] },
+        usage: null,
+      })}\n\n`,
+    ].join("")
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse(toolSse))
+    vi.stubGlobal("fetch", fetchMock)
+
+    const tools = [
+      {
+        name: "get_weather",
+        parameters: { type: "object", properties: { city: { type: "string" } } },
+      },
+    ]
+    const messages = [
+      { role: "user" as const, content: "Weather?" },
+      { role: "assistant" as const, content: "", toolCalls: [call] },
+      { role: "tool" as const, toolCallId: "call_abc", name: "get_weather", content: "31C" },
+    ]
+
+    const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+    const events = await collect(
+      ai.text.stream({ provider: "openai", model: "gpt-4o-mini", messages, tools }),
+    )
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      model: "openai/gpt-4o-mini",
+      messages,
+      tools,
+    })
+    expect(events).toEqual([
+      { type: "meta", id: "req_tool", model: "openai/gpt-4o-mini" },
+      { type: "tool_call", ...call },
+      {
+        type: "done",
+        message: { role: "assistant", content: "", toolCalls: [call] },
+        usage: null,
+      },
+    ])
+  })
+
   it("rejects an unknown reasoning level at compile time", () => {
     const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
 

@@ -1,3 +1,5 @@
+import type { Action, ActionRunResult } from "./actions.js"
+
 /**
  * Client configuration for {@link AInvoker}.
  */
@@ -16,12 +18,65 @@ export interface AInvokerOptions {
 }
 
 /**
- * A single chat turn.
+ * A tool the model may call. The gateway forwards it to the provider and never runs it.
  */
-export interface ChatMessage {
-  role: "system" | "user" | "assistant"
+export interface ToolDefinition {
+  /** Must match `^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$` and be unique within the request. */
+  name: string
+  description?: string
+  /** JSON Schema object describing the arguments. */
+  parameters: Record<string, unknown>
+}
+
+/**
+ * A tool call requested by the model. Run it yourself, then send a
+ * {@link ToolResultMessage} with the same `id` on the next request.
+ */
+export interface ToolCall {
+  id: string
+  name: string
+  arguments: Record<string, unknown>
+  /**
+   * Opaque provider data (for example Gemini's thought signature). Keep it on the
+   * call when you send the assistant message back; Gemini rejects the next request
+   * without it.
+   */
+  providerMetadata?: Record<string, unknown>
+}
+
+export interface SystemMessage {
+  role: "system"
   content: string
 }
+
+export interface UserMessage {
+  role: "user"
+  content: string
+}
+
+/**
+ * Assistant turn. `content` may be `""` only when `toolCalls` is non-empty.
+ */
+export interface AssistantMessage {
+  role: "assistant"
+  content: string
+  toolCalls?: ToolCall[]
+}
+
+/**
+ * Result of a tool you ran, sent back to the model as text.
+ */
+export interface ToolResultMessage {
+  role: "tool"
+  toolCallId: string
+  name: string
+  content: string
+}
+
+/**
+ * A single chat turn.
+ */
+export type ChatMessage = SystemMessage | UserMessage | AssistantMessage | ToolResultMessage
 
 /**
  * Hardcoded text catalog (provider → models). Keep in sync with the API seed.
@@ -45,6 +100,21 @@ export type TextReasoning = "minimal" | "low" | "medium" | "high"
 
 type TextChatFields = {
   messages: ChatMessage[]
+  /**
+   * Tools the model may call (max 32). Plain tool definitions are returned as
+   * `toolCalls` for you to run. Actions from `ai.action.define` run automatically.
+   */
+  tools?: Array<ToolDefinition | Action>
+  /**
+   * Maximum model requests when actions run automatically (default 5).
+   * Ignored when `tools` contains no actions.
+   */
+  maxSteps?: number
+  /**
+   * Called before each action runs. Return `false` to decline; the model then
+   * receives a DECLINED result instead of the action output.
+   */
+  approve?: (call: ToolCall, action: Action) => boolean | Promise<boolean>
   /** Sampling temperature (0–2). */
   temperature?: number
   /**
@@ -102,24 +172,54 @@ export interface ChatUsage {
   totalTokens: number
 }
 
+/** One action the SDK ran during an auto-run chat or stream. */
+export interface ActionRun {
+  call: ToolCall
+  result: ActionRunResult
+}
+
+/**
+ * Why an auto-run loop stopped.
+ * - `stop`: the model replied without tool calls.
+ * - `tool_calls`: the model called plain tools, returned for you to run.
+ * - `max_steps`: `maxSteps` was reached while actions were still being called.
+ */
+export type TextFinishReason = "stop" | "tool_calls" | "max_steps"
+
+/** Fields present only when `tools` contained actions. */
+export interface ActionLoopFields {
+  /** Actions run across all steps, in order. */
+  actionRuns?: ActionRun[]
+  /** Full conversation including action turns, ready to send on the next request. */
+  messages?: ChatMessage[]
+  finishReason?: TextFinishReason
+  /** Gateway request id for each step. */
+  requestIds?: string[]
+}
+
 /**
  * Successful text chat result (API `{ data }` unwrapped).
+ * With actions, `id` and `message` are from the last step and `usage` is summed.
  */
-export interface TextChatResult {
+export interface TextChatResult extends ActionLoopFields {
   id: string
   model: string
-  message: ChatMessage
+  message: AssistantMessage
   usage: ChatUsage | null
 }
 
 /**
  * Events from {@link TextResource.stream} (`POST /v1/text/stream`).
  * The SDK adds `type`; the wire SSE uses the event name instead.
+ * With actions, `meta`/`delta`/`tool_call` repeat for each step, `action_result`
+ * follows each run, and one final `done` has summed usage.
  */
 export type TextStreamEvent =
   | { type: "meta"; id: string; model: string }
   | { type: "delta"; content: string }
-  | { type: "done"; message: ChatMessage; usage: ChatUsage | null }
+  | ({ type: "tool_call" } & ToolCall)
+  | { type: "action_result"; id: string; name: string; result: ActionRunResult }
+  | ({ type: "done"; message: AssistantMessage; usage: ChatUsage | null } & ActionLoopFields)
   | { type: "error"; code: string; message: string }
 
 /** Internal envelope used by the AInvoker HTTP API. */
