@@ -108,6 +108,39 @@ describe("ai.text.stream", () => {
     })
   })
 
+  it("forwards reasoning in the request body", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse(happySse))
+    vi.stubGlobal("fetch", fetchMock)
+
+    const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+    await collect(
+      ai.text.stream({
+        provider: "gemini",
+        model: "gemini-3.6-flash",
+        messages: [{ role: "user", content: "Hi" }],
+        reasoning: "minimal",
+      }),
+    )
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      model: "gemini/gemini-3.6-flash",
+      messages: [{ role: "user", content: "Hi" }],
+      reasoning: "minimal",
+    })
+  })
+
+  it("rejects an unknown reasoning level at compile time", () => {
+    const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+
+    void ai.text.stream({
+      provider: "gemini",
+      model: "gemini-3.6-flash",
+      messages: [{ role: "user", content: "Hi" }],
+      // @ts-expect-error reasoning must be minimal | low | medium | high
+      reasoning: "extreme",
+    })
+  })
+
   it("rejects cross-provider catalog literals at compile time", () => {
     const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
 

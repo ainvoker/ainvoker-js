@@ -40,6 +40,9 @@ export type TextCatalogPair = {
   [P in TextProvider]: { provider: P; model: TextCatalog[P] }
 }[TextProvider]
 
+/** Thinking depth for models that support it. */
+export type TextReasoning = "minimal" | "low" | "medium" | "high"
+
 type TextChatFields = {
   messages: ChatMessage[]
   /** Sampling temperature (0–2). */
@@ -49,6 +52,12 @@ type TextChatFields = {
    * When omitted, the gateway reserves and caps output at 8192.
    */
   maxTokens?: number
+  /**
+   * Thinking depth for models that support it (Gemini). Lower is faster to the
+   * first token. Ignored by models without thinking (for example gpt-4o-mini).
+   * When omitted, the provider default applies.
+   */
+  reasoning?: TextReasoning
 }
 
 /**

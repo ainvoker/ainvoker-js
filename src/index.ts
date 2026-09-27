@@ -12,5 +12,6 @@ export type {
   TextChatResult,
   TextModel,
   TextProvider,
+  TextReasoning,
   TextStreamEvent,
 } from "./types.js"
