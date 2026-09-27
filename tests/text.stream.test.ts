@@ -141,8 +141,33 @@ describe("ai.text.stream", () => {
     })
   })
 
+  it("accepts gemini-3.5-flash-lite for gemini and joins the slug", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse(happySse))
+    vi.stubGlobal("fetch", fetchMock)
+
+    const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+    await collect(
+      ai.text.stream({
+        provider: "gemini",
+        model: "gemini-3.5-flash-lite",
+        messages: [{ role: "user", content: "Hi" }],
+      }),
+    )
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).model).toBe(
+      "gemini/gemini-3.5-flash-lite",
+    )
+  })
+
   it("rejects cross-provider catalog literals at compile time", () => {
     const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+
+    // @ts-expect-error openai provider cannot take a Gemini Flash-Lite model name
+    void ai.text.stream({
+      provider: "openai",
+      model: "gemini-3.5-flash-lite",
+      messages: [{ role: "user", content: "Hi" }],
+    })
 
     // @ts-expect-error openai provider cannot take a Gemini model name
     void ai.text.stream({

@@ -29,7 +29,7 @@ export interface ChatMessage {
  */
 export type TextCatalog = {
   openai: "gpt-4o-mini"
-  gemini: "gemini-3.6-flash"
+  gemini: "gemini-3.6-flash" | "gemini-3.5-flash-lite"
 }
 
 export type TextProvider = keyof TextCatalog
