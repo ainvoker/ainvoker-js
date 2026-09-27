@@ -24,22 +24,65 @@ export interface ChatMessage {
 }
 
 /**
- * Parameters for {@link TextResource.chat}.
+ * Hardcoded text catalog (provider → models). Keep in sync with the API seed.
+ * Do not fetch models to generate these types.
  */
-export interface TextChatParams {
-  /**
-   * Provider model slug, e.g. `"openai/gpt-4o-mini"` or `"gemini/gemini-2.5-flash"`.
-   */
-  model: string
+export type TextCatalog = {
+  openai: "gpt-4o-mini"
+  gemini: "gemini-3.6-flash"
+}
 
+export type TextProvider = keyof TextCatalog
+export type TextModel = TextCatalog[TextProvider]
+
+/** Exact provider/model pairs for bidirectional autocomplete. */
+export type TextCatalogPair = {
+  [P in TextProvider]: { provider: P; model: TextCatalog[P] }
+}[TextProvider]
+
+type TextChatFields = {
   messages: ChatMessage[]
-
   /** Sampling temperature (0–2). */
   temperature?: number
-
-  /** Maximum tokens to generate. */
+  /**
+   * Maximum tokens to generate.
+   * When omitted, the gateway reserves and caps output at 8192.
+   */
   maxTokens?: number
 }
+
+/**
+ * Provider omitted: model may be any catalog name (or a future API name).
+ * The SDK sends the bare model string; the API resolves it.
+ */
+type TextChatWithoutProvider = {
+  provider?: undefined
+  model: TextModel | (string & {})
+} & TextChatFields
+
+/**
+ * Parameters for {@link TextResource.chat}.
+ *
+ * In the same object literal:
+ * - Neither field written: both suggest the full catalog.
+ * - `provider` set: `model` narrows to that provider’s models.
+ * - `model` set: `provider` narrows to providers that have that model.
+ */
+export type TextChatParams = (TextCatalogPair & TextChatFields) | TextChatWithoutProvider
+
+/**
+ * Reject known catalog mismatches while allowing unknown strings for forward compat.
+ */
+export type TextChatEscapeParams<
+  P extends string = string,
+  M extends string = string,
+> = P extends TextProvider
+  ? M extends TextModel
+    ? M extends TextCatalog[P]
+      ? { provider: P; model: M } & TextChatFields
+      : never
+    : { provider: P; model: M } & TextChatFields
+  : { provider: P; model: M } & TextChatFields
 
 /**
  * Token usage reported by the gateway (may be null).
@@ -59,6 +102,16 @@ export interface TextChatResult {
   message: ChatMessage
   usage: ChatUsage | null
 }
+
+/**
+ * Events from {@link TextResource.stream} (`POST /v1/text/stream`).
+ * The SDK adds `type`; the wire SSE uses the event name instead.
+ */
+export type TextStreamEvent =
+  | { type: "meta"; id: string; model: string }
+  | { type: "delta"; content: string }
+  | { type: "done"; message: ChatMessage; usage: ChatUsage | null }
+  | { type: "error"; code: string; message: string }
 
 /** Internal envelope used by the AInvoker HTTP API. */
 export interface DataEnvelope<T> {

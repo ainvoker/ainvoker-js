@@ -15,7 +15,7 @@ describe("ai.text.chat", () => {
     vi.restoreAllMocks()
   })
 
-  it("POSTs to /v1/text/chat with Bearer auth and unwraps data", async () => {
+  it("POSTs provider/model slug when provider is set", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
         data: {
@@ -34,7 +34,8 @@ describe("ai.text.chat", () => {
     })
 
     const result = await ai.text.chat({
-      model: "openai/gpt-4o-mini",
+      provider: "openai",
+      model: "gpt-4o-mini",
       messages: [{ role: "user", content: "Hi" }],
       temperature: 0.2,
       maxTokens: 64,
@@ -54,12 +55,84 @@ describe("ai.text.chat", () => {
       temperature: 0.2,
       maxTokens: 64,
     })
+    expect(JSON.parse(String(init.body))).not.toHaveProperty("provider")
 
     expect(result).toEqual({
       id: "req_123",
       model: "openai/gpt-4o-mini",
       message: { role: "assistant", content: "Hello" },
       usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    })
+  })
+
+  it("sends a bare model name when provider is omitted", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: {
+          id: "req_1",
+          model: "openai/gpt-4o-mini",
+          message: { role: "assistant", content: "ok" },
+          usage: null,
+        },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+    await ai.text.chat({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "Hi" }],
+    })
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "Hi" }],
+    })
+  })
+
+  it("accepts either catalog model when provider is omitted", async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          data: {
+            id: "req_1",
+            model: "gemini/gemini-3.6-flash",
+            message: { role: "assistant", content: "ok" },
+            usage: null,
+          },
+        }),
+      ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+    await ai.text.chat({
+      model: "gemini-3.6-flash",
+      messages: [{ role: "user", content: "Hi" }],
+    })
+    await ai.text.chat({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "Hi" }],
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it("rejects cross-provider catalog literals at compile time", () => {
+    const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
+
+    // @ts-expect-error openai provider cannot take a Gemini model name
+    void ai.text.chat({
+      provider: "openai",
+      model: "gemini-3.6-flash",
+      messages: [{ role: "user", content: "Hi" }],
+    })
+
+    // @ts-expect-error gpt-4o-mini is not a Gemini model
+    void ai.text.chat({
+      provider: "gemini",
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "Hi" }],
     })
   })
 
@@ -78,7 +151,8 @@ describe("ai.text.chat", () => {
 
     const ai = new AInvoker({ apiKey: "ain_test_key" })
     await ai.text.chat({
-      model: "openai/gpt-4o-mini",
+      provider: "openai",
+      model: "gpt-4o-mini",
       messages: [{ role: "user", content: "Hi" }],
     })
 
@@ -103,7 +177,8 @@ describe("ai.text.chat", () => {
       baseUrl: "http://localhost:3000///",
     })
     await ai.text.chat({
-      model: "openai/gpt-4o-mini",
+      provider: "openai",
+      model: "gpt-4o-mini",
       messages: [{ role: "user", content: "Hi" }],
     })
 
@@ -126,7 +201,8 @@ describe("ai.text.chat", () => {
     let caught: unknown
     try {
       await ai.text.chat({
-        model: "openai/gpt-4o-mini",
+        provider: "openai",
+        model: "gpt-4o-mini",
         messages: [{ role: "user", content: "Hi" }],
       })
     } catch (error) {
@@ -163,7 +239,8 @@ describe("ai.text.chat", () => {
 
     const ai = new AInvoker({ apiKey: "ain_test_key" })
     const params = {
-      model: "openai/gpt-4o-mini" as const,
+      provider: "openai" as const,
+      model: "gpt-4o-mini" as const,
       messages: [{ role: "user" as const, content: "Hi" }],
     }
 
@@ -184,7 +261,8 @@ describe("ai.text.chat", () => {
 
     await expect(
       ai.text.chat({
-        model: "openai/gpt-4o-mini",
+        provider: "openai",
+        model: "gpt-4o-mini",
         messages: [{ role: "user", content: "Hi" }],
       }),
     ).rejects.toMatchObject({
@@ -209,7 +287,8 @@ describe("ai.text.chat", () => {
 
     await expect(
       ai.text.chat({
-        model: "openai/gpt-4o-mini",
+        provider: "openai",
+        model: "gpt-4o-mini",
         messages: [{ role: "user", content: "Hi" }],
       }),
     ).rejects.toMatchObject({
@@ -225,7 +304,8 @@ describe("ai.text.chat", () => {
 
     await expect(
       ai.text.chat({
-        model: "openai/gpt-4o-mini",
+        provider: "openai",
+        model: "gpt-4o-mini",
         messages: [{ role: "user", content: "Hi" }],
       }),
     ).rejects.toMatchObject({
@@ -242,7 +322,8 @@ describe("ai.text.chat", () => {
 
     await expect(
       ai.text.chat({
-        model: "openai/gpt-4o-mini",
+        provider: "openai",
+        model: "gpt-4o-mini",
         messages: [{ role: "user", content: "Hi" }],
       }),
     ).rejects.toMatchObject({

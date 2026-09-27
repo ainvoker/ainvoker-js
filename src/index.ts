@@ -5,6 +5,12 @@ export type {
   AInvokerOptions,
   ChatMessage,
   ChatUsage,
+  TextCatalog,
+  TextCatalogPair,
+  TextChatEscapeParams,
   TextChatParams,
   TextChatResult,
+  TextModel,
+  TextProvider,
+  TextStreamEvent,
 } from "./types.js"

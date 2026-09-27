@@ -14,7 +14,8 @@ import { AInvoker, isAInvokerError } from "../src/index.js"
 
 const apiKey = process.env.AINVOKER_API_KEY
 const baseUrl = process.env.AINVOKER_BASE_URL
-const model = process.env.AINVOKER_MODEL ?? "openai/gpt-4o-mini"
+const model = process.env.AINVOKER_MODEL ?? "gpt-4o-mini"
+const provider = process.env.AINVOKER_PROVIDER
 
 async function main() {
   if (!apiKey || apiKey.trim().length === 0) {
@@ -29,14 +30,22 @@ async function main() {
     ...(baseUrl ? { baseUrl } : {}),
   })
 
-  console.log(`Calling text.chat (model=${model})…`)
+  console.log(
+    `Calling text.chat (${provider ? `${provider}/` : ""}${model})…`,
+  )
 
-  // Omit maxTokens: some Gemini models use thinking tokens that count
-  // against maxOutputTokens and can return empty text when the budget is tight.
-  const result = await ai.text.chat({
-    model,
-    messages: [{ role: "user", content: "Reply with exactly: pong" }],
-  })
+  // The gateway caps omitted maxTokens at 8192. Gemini thinking tokens count
+  // against that budget; pass a larger maxTokens if a reply comes back empty.
+  const result = provider
+    ? await ai.text.chat({
+        provider,
+        model,
+        messages: [{ role: "user", content: "Reply with exactly: pong" }],
+      })
+    : await ai.text.chat({
+        model,
+        messages: [{ role: "user", content: "Reply with exactly: pong" }],
+      })
 
   console.log("id:", result.id)
   console.log("model:", result.model)

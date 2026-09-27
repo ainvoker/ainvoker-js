@@ -2,13 +2,19 @@
 
 Official TypeScript/JavaScript SDK for the AInvoker AI gateway.
 
+[Docs](https://ainvoker.com/docs/sdk) · [Getting started](https://ainvoker.com/docs/getting-started) · [API](https://ainvoker-api.onrender.com)
+
+AInvoker is an AI gateway. This package calls one HTTP API and routes to providers such as OpenAI and Gemini. Create projects, API keys, and billing in the [dashboard](https://ainvoker.com). Use the SDK to call models from your application.
+
+Current release: **3.1.0** (`ai.text.chat` and `ai.text.stream` for `POST /v1/text/chat` and `POST /v1/text/stream`).
+
 ## Install
 
 ```bash
 npm install ainvoker
 ```
 
-Requires Node.js 18+ (native `fetch`).
+Requires Node.js 18+ (native `fetch`). The package ships ESM and CommonJS.
 
 ## Quick start
 
@@ -17,13 +23,13 @@ import { AInvoker, isAInvokerError } from "ainvoker"
 
 const ai = new AInvoker({
   apiKey: process.env.AINVOKER_API_KEY!,
-  // optional — defaults to http://localhost:3000
-  // baseUrl: "https://api.example.com",
+  // optional — defaults to https://ainvoker-api.onrender.com
 })
 
 try {
   const result = await ai.text.chat({
-    model: "openai/gpt-4o-mini",
+    provider: "openai",
+    model: "gpt-4o-mini",
     messages: [{ role: "user", content: "Hello" }],
   })
   console.log(result.message.content)
@@ -36,34 +42,97 @@ try {
 }
 ```
 
+1. [Sign up](https://ainvoker.com/signup) and open your Personal workspace.
+2. Create a project and an API key (`ain_…`). Keep it server-side.
+3. Call `ai.text.chat` or `ai.text.stream`. See [Getting Started](https://ainvoker.com/docs/getting-started).
+
+## Client options
+
+| Option | Required | Notes |
+| --- | --- | --- |
+| `apiKey` | Yes | Project key starting with `ain_`. Sent as `Authorization: Bearer`. |
+| `baseUrl` | No | Defaults to `https://ainvoker-api.onrender.com`. |
+
+## Text chat
+
+`ai.text.chat(params)` calls `POST /v1/text/chat` and unwraps the `{ data }` envelope.
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `provider` | No | Catalog provider, for example `openai` or `gemini`. When set, autocomplete narrows `model` to that provider. When a `model` is chosen first, autocomplete narrows `provider` to matching providers. |
+| `model` | Yes | Short model name (for example `gpt-4o-mini`). With `provider`, the SDK sends `provider/model`. Without `provider`, the bare name is sent and the API resolves it when unique. |
+| `messages` | Yes | At least one message. Roles: `system`, `user`, `assistant`. |
+| `temperature` | No | Sampling temperature from 0 to 2. |
+| `maxTokens` | No | Maximum tokens to generate. When omitted, the gateway reserves and caps output at 8192. |
+
+The result is `{ id, model, message, usage }`. `usage` is `{ inputTokens, outputTokens, totalTokens }` or `null` when the gateway does not report it.
+
+For Gemini models, include at least one `user` or `assistant` message. A system-only prompt is not enough.
+
+Model catalog and plan limits: [Models](https://ainvoker.com/docs/models) · [Limits](https://ainvoker.com/docs/limits).
+
+## Text stream
+
+`ai.text.stream(params)` calls `POST /v1/text/stream` with the same params as chat. It returns an async iterable of typed events (it does **not** unwrap a `{ data }` envelope):
+
+| Event | Fields |
+| --- | --- |
+| `meta` | `id`, `model` |
+| `delta` | `content` |
+| `done` | `message`, `usage` |
+| `error` | `code`, `message` |
+
+```ts
+for await (const event of ai.text.stream({
+  provider: "openai",
+  model: "gpt-4o-mini",
+  messages: [{ role: "user", content: "Hello" }],
+})) {
+  if (event.type === "delta") process.stdout.write(event.content)
+}
+```
+
+Non-2xx responses before the stream starts throw `AInvokerError` like chat. If an `error` event arrives mid-stream, the SDK yields that event and then throws `AInvokerError` (HTTP status `200` because the SSE response already started; `code` and `message` come from the event).
+
+See [Text Stream](https://ainvoker.com/docs/text-stream).
+
+## Errors
+
+Failures throw `AInvokerError` (`status`, `code`, `message`, and `body` when the response was parsed). Use `isAInvokerError` to narrow the type.
+
+| HTTP | Code | Typical cause |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | Invalid request body |
+| 401 | `UNAUTHORIZED` | Missing, invalid, or expired API key |
+| 402 | `SUBSCRIPTION_REQUIRED` | No active plan on the workspace |
+| 403 | `FORBIDDEN` | Access denied for this project |
+| 403 | `MODEL_NOT_ALLOWED_ON_PLAN` | Model not available on your plan |
+| 403 | `MODEL_DISABLED` | Model disabled on the project allowlist |
+| 404 | `NOT_FOUND` | Unknown model |
+| 429 | `RATE_LIMIT_EXCEEDED` | Monthly request or token quota |
+| 500 | `INTERNAL_ERROR` | Unexpected server error |
+| 502 | `UPSTREAM_ERROR` | Upstream provider failed |
+
+Client-side codes (no HTTP success body): `NETWORK_ERROR`, `INVALID_RESPONSE`, `HTTP_ERROR`.
+
+See [Errors](https://ainvoker.com/docs/errors).
+
+## Browser
+
+Do not put `ain_` keys in frontend code. The supported pattern is: the browser calls your backend, and your server uses this SDK with `AINVOKER_API_KEY`.
+
+Direct browser calls also need the app origin under **Project → Settings → Allowed app URLs** (exact scheme, host, and port). Node and other server calls have no `Origin` header and do not need an entry. Origin allowlisting does not hide a key shipped in a bundle.
+
+See [Browser usage](https://ainvoker.com/docs/sdk/browser).
+
 ## Local smoke
 
-With the API running locally:
-
-1. Copy `.env.example` → `.env` and set `AINVOKER_API_KEY`
-2. Run:
-
 ```bash
-npm run smoke
+AINVOKER_API_KEY=ain_... npm run smoke
 ```
 
-Optional env: `AINVOKER_BASE_URL`, `AINVOKER_MODEL`.
+Optional: `AINVOKER_BASE_URL`, `AINVOKER_MODEL` (defaults to `openai/gpt-4o-mini` as a slug; omit `provider` in smoke and send the env value as `model`).
 
-## Development
+## License
 
-```bash
-npm install
-npm test
-npm run build
-```
-
-## Publishing
-
-Version is semver (`0.1.0` while the API surface is early). Before publish:
-
-```bash
-npm run prepublishOnly   # typecheck + test + build
-npm publish              # requires npm login + @ainvoker org access
-```
-
-`publishConfig.access` is `public` so the scoped package can be published without a paid org private default.
+MIT
