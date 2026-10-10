@@ -97,6 +97,20 @@ Non-2xx responses before the stream starts throw `AInvokerError` like chat. If a
 
 See [Text Stream](https://ainvoker.com/docs/text-stream).
 
+## Actions
+
+`ai.action.define` pairs a tool with a method that runs in your app. Pass actions in `tools` on chat or stream and the SDK runs them when the model calls them. `ai.action.invoke` is the same as `ai.text.chat` with a single user message, so you pass `prompt` instead of `messages`:
+
+```ts
+const result = await ai.action.invoke({
+  model: "openai/gpt-4o-mini",
+  tools: [setThemeAction],
+  prompt: "Switch theme to dark",
+})
+```
+
+See [Actions](https://ainvoker.com/docs/text-chat#actions).
+
 ## Errors
 
 Failures throw `AInvokerError` (`status`, `code`, `message`, and `body` when the response was parsed). Use `isAInvokerError` to narrow the type.

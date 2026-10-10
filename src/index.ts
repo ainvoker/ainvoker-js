@@ -12,6 +12,8 @@ export type {
 export { AInvokerError, isAInvokerError } from "./errors.js"
 export type { AInvokerErrorCode } from "./errors.js"
 export type {
+  ActionInvokeEscapeParams,
+  ActionInvokeParams,
   ActionLoopFields,
   ActionRun,
   AInvokerOptions,

@@ -248,6 +248,84 @@ describe("runtime checks", () => {
   })
 })
 
+describe("ai.action.invoke", () => {
+  it("sends the prompt as a user message and runs the same action loop as chat", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(chatData({ content: "", toolCalls: [callSetTheme] }, "req_1", 10)))
+      .mockResolvedValueOnce(jsonResponse(chatData({ content: "Dark mode is on." }, "req_2", 20)))
+    vi.stubGlobal("fetch", fetchMock)
+
+    const setTheme = vi.fn()
+    const client = ai()
+    const action = client.action.define({
+      name: "set_theme",
+      inputSchema: themeSchema,
+      method: ({ theme }) => setTheme(theme),
+    })
+
+    const res = await client.action.invoke({
+      model: "openai/gpt-4o-mini",
+      tools: [action],
+      prompt: "Switch theme to dark",
+    })
+
+    expect(setTheme).toHaveBeenCalledWith("dark")
+    expect(res.message).toEqual({ role: "assistant", content: "Dark mode is on." })
+    expect(res.finishReason).toBe("stop")
+    expect(res.requestIds).toEqual(["req_1", "req_2"])
+    expect(res.usage).toEqual({ inputTokens: 30, outputTokens: 2, totalTokens: 32 })
+    expect(res.actionRuns).toHaveLength(1)
+
+    const [first, second] = sentBodies(fetchMock)
+    expect(first).toEqual({
+      model: "openai/gpt-4o-mini",
+      messages: [{ role: "user", content: "Switch theme to dark" }],
+      tools: [action.toTool()],
+    })
+    expect(first).not.toHaveProperty("prompt")
+    expect(second.messages).toHaveLength(3)
+  })
+
+  it("joins provider and model like chat", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(chatData({ content: "Hi" }, "req_1")))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await ai().action.invoke({ provider: "openai", model: "gpt-4o-mini", prompt: "Hello" })
+
+    expect(sentBodies(fetchMock)[0]).toEqual({
+      model: "openai/gpt-4o-mini",
+      messages: [{ role: "user", content: "Hello" }],
+    })
+  })
+
+  it("rejects an empty prompt before any fetch", async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expectAInvokerError(ai().action.invoke({ model: "gpt-4o-mini", prompt: "   " }), "VALIDATION_ERROR")
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("throws ACTION_RUNTIME_MISMATCH for a browser action on the server before any fetch", async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+    const client = ai()
+    const action = client.action.define({
+      name: "set_theme",
+      runtime: "browser",
+      inputSchema: themeSchema,
+      method: () => undefined,
+    })
+
+    await expectAInvokerError(
+      client.action.invoke({ model: "gpt-4o-mini", prompt: "Hi", tools: [action] }),
+      "ACTION_RUNTIME_MISMATCH",
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
 describe("ai.text.chat with actions", () => {
   it("runs the action, sends the result back, and sums usage", async () => {
     const fetchMock = vi

@@ -1,5 +1,13 @@
 import { AInvokerError } from "./errors.js"
-import type { ToolCall, ToolDefinition, ToolResultMessage } from "./types.js"
+import type {
+  ActionInvokeEscapeParams,
+  ActionInvokeParams,
+  TextChatParams,
+  TextChatResult,
+  ToolCall,
+  ToolDefinition,
+  ToolResultMessage,
+} from "./types.js"
 
 /**
  * Minimal Standard Schema v1 surface (https://standardschema.dev).
@@ -265,11 +273,42 @@ export function defineAction(
   return Object.freeze(action)
 }
 
+type TextChatDelegate = {
+  chat(params: TextChatParams): Promise<TextChatResult>
+}
+
 /** `ai.action` namespace. */
 export class ActionResource {
+  constructor(private readonly text?: TextChatDelegate) {}
+
   define<S extends StandardSchemaV1>(config: ActionWithSchema<S>): Action
   define(config: ActionWithParameters): Action
   define(config: ActionWithSchema<StandardSchemaV1> | ActionWithParameters): Action {
     return defineAction(config as ActionWithParameters)
+  }
+
+  /**
+   * Run a single prompt with your actions (`POST /v1/text/chat`).
+   * Same as `ai.text.chat` with `messages: [{ role: "user", content: prompt }]`,
+   * including the automatic action loop, `maxSteps`, and `approve`.
+   */
+  invoke(params: ActionInvokeParams): Promise<TextChatResult>
+  invoke<P extends string, M extends string>(
+    params: ActionInvokeEscapeParams<P, M>,
+  ): Promise<TextChatResult>
+  async invoke(
+    params: ActionInvokeParams | ActionInvokeEscapeParams<string, string>,
+  ): Promise<TextChatResult> {
+    if (!this.text) {
+      throw new AInvokerError(0, "VALIDATION_ERROR", "ai.action.invoke requires an AInvoker client")
+    }
+    const { prompt, ...rest } = params
+    if (typeof prompt !== "string" || prompt.trim().length === 0) {
+      throw new AInvokerError(0, "VALIDATION_ERROR", "prompt is required")
+    }
+    return this.text.chat({
+      ...rest,
+      messages: [{ role: "user", content: prompt }],
+    } as TextChatParams)
   }
 }

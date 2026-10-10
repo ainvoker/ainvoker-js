@@ -163,6 +163,31 @@ export type TextChatEscapeParams<
     : { provider: P; model: M } & TextChatFields
   : { provider: P; model: M } & TextChatFields
 
+type ActionInvokeFields = Omit<TextChatFields, "messages"> & {
+  /** Sent as the single user message. */
+  prompt: string
+}
+
+/**
+ * Parameters for {@link ActionResource.invoke}. Same as {@link TextChatParams}
+ * with `prompt` in place of `messages`.
+ */
+export type ActionInvokeParams =
+  | (TextCatalogPair & ActionInvokeFields)
+  | ({ provider?: undefined; model: TextModel | (string & {}) } & ActionInvokeFields)
+
+/** {@link TextChatEscapeParams} with `prompt` in place of `messages`. */
+export type ActionInvokeEscapeParams<
+  P extends string = string,
+  M extends string = string,
+> = P extends TextProvider
+  ? M extends TextModel
+    ? M extends TextCatalog[P]
+      ? { provider: P; model: M } & ActionInvokeFields
+      : never
+    : { provider: P; model: M } & ActionInvokeFields
+  : { provider: P; model: M } & ActionInvokeFields
+
 /**
  * Token usage reported by the gateway (may be null).
  */
