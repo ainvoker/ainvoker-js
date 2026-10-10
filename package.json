@@ -1,6 +1,6 @@
 {
   "name": "ainvoker",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "description": "Official TypeScript/JavaScript SDK for the AInvoker AI gateway",
   "license": "MIT",
   "author": "AInvoker",
