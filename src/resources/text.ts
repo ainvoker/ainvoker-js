@@ -32,7 +32,7 @@ type PreparedCall = {
   approve: Approve | undefined
 }
 
-function toGatewayModel(params: {
+export function toGatewayModel(params: {
   provider?: string
   model: string
 }): string {

@@ -1,5 +1,6 @@
 import { ActionResource } from "./actions.js"
 import { HttpClient } from "./http.js"
+import { ImageResource } from "./resources/image.js"
 import { TextResource } from "./resources/text.js"
 import type { AInvokerOptions } from "./types.js"
 
@@ -13,6 +14,9 @@ const DEFAULT_BASE_URL = "https://api.ainvoker.dev"
 export class AInvoker {
   /** Text modality (`/v1/text/...`). */
   readonly text: TextResource
+
+  /** Image modality (`/v1/image/...`). */
+  readonly image: ImageResource
 
   /**
    * Actions: tools with a method that runs in your app (`ai.action.define`),
@@ -31,6 +35,7 @@ export class AInvoker {
     })
 
     this.text = new TextResource(http)
+    this.image = new ImageResource(http)
     this.action = new ActionResource(this.text)
   }
 }

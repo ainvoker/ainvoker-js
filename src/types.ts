@@ -11,7 +11,7 @@ export interface AInvokerOptions {
   apiKey: string
 
   /**
-   * API host. Defaults to `http://localhost:3000`.
+   * API host. Defaults to `https://api.ainvoker.dev`.
    * Override for staging/production or a custom deployment.
    */
   baseUrl?: string
@@ -246,6 +246,64 @@ export type TextStreamEvent =
   | { type: "action_result"; id: string; name: string; result: ActionRunResult }
   | ({ type: "done"; message: AssistantMessage; usage: ChatUsage | null } & ActionLoopFields)
   | { type: "error"; code: string; message: string }
+
+/**
+ * Hardcoded image catalog (provider → models). Keep in sync with the API seed.
+ * Image models are not available on the Free plan.
+ */
+export type ImageCatalog = {
+  openai: "gpt-image-2.5-flare"
+}
+
+export type ImageProvider = keyof ImageCatalog
+export type ImageModel = ImageCatalog[ImageProvider]
+
+/** Exact provider/model pairs for bidirectional autocomplete. */
+export type ImageCatalogPair = {
+  [P in ImageProvider]: { provider: P; model: ImageCatalog[P] }
+}[ImageProvider]
+
+export type ImageSize = "1024x1024" | "1024x1536" | "1536x1024" | "auto"
+export type ImageQuality = "low" | "medium" | "high" | "xhigh" | "max" | "auto"
+export type ImageOutputFormat = "png" | "jpeg" | "webp"
+
+type ImageGenerateFields = {
+  prompt: string
+  /** Number of images (1–4, default 1). */
+  n?: number
+  size?: ImageSize
+  /** Higher quality costs more tokens. */
+  quality?: ImageQuality
+  /** Defaults to `png`. */
+  outputFormat?: ImageOutputFormat
+}
+
+/**
+ * Parameters for {@link ImageResource.generate}. Same provider/model rules as
+ * {@link TextChatParams}.
+ */
+export type ImageGenerateParams =
+  | (ImageCatalogPair & ImageGenerateFields)
+  | ({ provider?: undefined; model: ImageModel | (string & {}) } & ImageGenerateFields)
+
+/** One generated image. */
+export interface GeneratedImage {
+  /** Image bytes, base64-encoded (no `data:` prefix). */
+  base64: string
+  mimeType: string
+  /** The prompt the provider actually used, when it rewrote yours. */
+  revisedPrompt?: string
+}
+
+/** Successful image generation result (API `{ data }` unwrapped). */
+export interface ImageGenerateResult {
+  id: string
+  model: string
+  images: GeneratedImage[]
+  /** First item of `images`. */
+  image: GeneratedImage
+  usage: ChatUsage | null
+}
 
 /** Internal envelope used by the AInvoker HTTP API. */
 export interface DataEnvelope<T> {

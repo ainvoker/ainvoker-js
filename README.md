@@ -2,7 +2,7 @@
 
 Official TypeScript/JavaScript SDK for the AInvoker AI gateway.
 
-[Docs](https://ainvoker.com/docs/sdk) · [Getting started](https://ainvoker.com/docs/getting-started) · [API](https://ainvoker-api.onrender.com)
+[Docs](https://ainvoker.com/docs/sdk) · [Getting started](https://ainvoker.com/docs/getting-started) · [API](https://api.ainvoker.dev)
 
 AInvoker is an AI gateway. This package calls one HTTP API and routes to providers such as OpenAI and Gemini. Create projects, API keys, and billing in the [dashboard](https://ainvoker.com). Use the SDK to call models from your application.
 
@@ -23,7 +23,7 @@ import { AInvoker, isAInvokerError } from "ainvoker"
 
 const ai = new AInvoker({
   apiKey: process.env.AINVOKER_API_KEY!,
-  // optional — defaults to https://ainvoker-api.onrender.com
+  // optional — defaults to https://api.ainvoker.dev
 })
 
 try {
@@ -51,7 +51,7 @@ try {
 | Option | Required | Notes |
 | --- | --- | --- |
 | `apiKey` | Yes | Project key starting with `ain_`. Sent as `Authorization: Bearer`. |
-| `baseUrl` | No | Defaults to `https://ainvoker-api.onrender.com`. |
+| `baseUrl` | No | Defaults to `https://api.ainvoker.dev`. |
 
 ## Text chat
 
@@ -96,6 +96,26 @@ for await (const event of ai.text.stream({
 Non-2xx responses before the stream starts throw `AInvokerError` like chat. If an `error` event arrives mid-stream, the SDK yields that event and then throws `AInvokerError` (HTTP status `200` because the SSE response already started; `code` and `message` come from the event).
 
 See [Text Stream](https://ainvoker.com/docs/text-stream).
+
+## Image generation
+
+`ai.image.generate(params)` calls `POST /v1/image/generate`. Image models are available on Pro and Scale only; Free workspaces get `403 MODEL_NOT_ALLOWED_ON_PLAN`.
+
+```ts
+const result = await ai.image.generate({
+  provider: "openai",
+  model: "gpt-image-2.5-flare",
+  prompt: "A cute puppy eating carrots",
+  size: "1024x1024", // or 1024x1536, 1536x1024, auto
+  quality: "medium", // low, medium, high, xhigh, max, auto
+})
+
+await fs.writeFile("puppy.png", Buffer.from(result.image.base64, "base64"))
+```
+
+Optional fields: `n` (1 to 4 images, default 1), `size`, `quality`, and `outputFormat` (`png`, `jpeg`, or `webp`). The result is `{ id, model, images, image, usage }`, where `image` is the first entry of `images` and each entry is `{ base64, mimeType, revisedPrompt? }`. The gateway does not store image bytes, so save them yourself.
+
+See [Image Generation](https://ainvoker.com/docs/image-generate).
 
 ## Actions
 
