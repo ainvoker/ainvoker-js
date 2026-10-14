@@ -79,8 +79,11 @@ export interface ToolResultMessage {
 export type ChatMessage = SystemMessage | UserMessage | AssistantMessage | ToolResultMessage
 
 /**
- * Hardcoded text catalog (provider → models). Keep in sync with the API seed.
- * Do not fetch models to generate these types.
+ * Known text models (provider → models), used only for editor autocomplete.
+ * The live catalog is managed by platform admins in the API, so models added
+ * after this release are still accepted as plain strings. TypeScript cannot
+ * derive these literals from the API at compile time; update this list (or
+ * generate it before publishing) when you want autocomplete for new models.
  */
 export type TextCatalog = {
   openai: "gpt-4o-mini"
@@ -248,7 +251,8 @@ export type TextStreamEvent =
   | { type: "error"; code: string; message: string }
 
 /**
- * Hardcoded image catalog (provider → models). Keep in sync with the API seed.
+ * Known image models (provider → models), used only for editor autocomplete.
+ * Newer catalog models are accepted as plain strings; see {@link TextCatalog}.
  * Image models are not available on the Free plan.
  */
 export type ImageCatalog = {

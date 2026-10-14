@@ -6,7 +6,7 @@ Official TypeScript/JavaScript SDK for the AInvoker AI gateway.
 
 AInvoker is an AI gateway. This package calls one HTTP API and routes to providers such as OpenAI and Gemini. Create projects, API keys, and billing in the [dashboard](https://ainvoker.com). Use the SDK to call models from your application.
 
-Current release: **3.2.0** (`ai.text.chat` and `ai.text.stream` for `POST /v1/text/chat` and `POST /v1/text/stream`, with optional `reasoning`; adds `gemini-3.5-flash-lite`).
+Current release: **3.2.3** — `ai.text.chat`, `ai.text.stream`, `ai.image.generate`, `ai.action.define`, and `ai.action.invoke` (optional `reasoning` on text; `gemini-3.5-flash-lite` in the catalog).
 
 ## Install
 
@@ -60,7 +60,7 @@ try {
 | Field | Required | Notes |
 | --- | --- | --- |
 | `provider` | No | Catalog provider, for example `openai` or `gemini`. When set, autocomplete narrows `model` to that provider. When a `model` is chosen first, autocomplete narrows `provider` to matching providers. |
-| `model` | Yes | Short model name (for example `gpt-4o-mini`). With `provider`, the SDK sends `provider/model`. Without `provider`, the bare name is sent and the API resolves it when unique. |
+| `model` | Yes | Short model name (for example `gpt-4o-mini`). With `provider`, the SDK sends `provider/model`. Without `provider`, the bare name is sent and the API resolves it when unique. Models added to the catalog after this SDK release are accepted as plain strings without autocomplete. |
 | `messages` | Yes | At least one message. Roles: `system`, `user`, `assistant`. |
 | `temperature` | No | Sampling temperature from 0 to 2. |
 | `maxTokens` | No | Maximum tokens to generate. When omitted, the gateway reserves and caps output at 8192. |
