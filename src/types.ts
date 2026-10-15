@@ -93,8 +93,13 @@ export type ChatMessage = SystemMessage | UserMessage | AssistantMessage | ToolR
  * generate it before publishing) when you want autocomplete for new models.
  */
 export type TextCatalog = {
-  openai: "gpt-4o-mini"
-  gemini: "gemini-3.6-flash" | "gemini-3.5-flash-lite"
+  openai: "gpt-4o-mini" | "gpt-6-luna" | "gpt-6.1-sol" | "gpt-6-astra"
+  gemini:
+    | "gemini-3.5-flash-lite"
+    | "gemini-3.6-flash"
+    | "gemini-3.8-flash"
+    | "gemini-3.1-pro-preview"
+    | "gemini-4-argon"
 }
 
 export type TextProvider = keyof TextCatalog
@@ -263,7 +268,8 @@ export type TextStreamEvent =
  * Image models are not available on the Free plan.
  */
 export type ImageCatalog = {
-  openai: "gpt-image-2.5-flare"
+  openai: "gpt-image-2.5-flare" | "gpt-image-2.5-sunburst"
+  gemini: "gemini-3.1-flash-lite-image" | "gemini-nano-banana-2.1" | "gemini-3-pro-image"
 }
 
 export type ImageProvider = keyof ImageCatalog

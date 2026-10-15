@@ -99,7 +99,7 @@ See [Text Stream](https://ainvoker.com/docs/text-stream).
 
 ## Image generation
 
-`ai.image.generate(params)` calls `POST /v1/image/generate`. Image models are available on Pro and Scale only; Free workspaces get `403 MODEL_NOT_ALLOWED_ON_PLAN`.
+`ai.image.generate(params)` calls `POST /v1/image/generate`. Image models are available on Pro and Scale only; Free workspaces get `403 MODEL_NOT_ALLOWED_ON_PLAN`. OpenAI (`gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`) and Gemini (`gemini-3.1-flash-lite-image`, `gemini-nano-banana-2.1`, `gemini-3-pro-image`) models are in the catalog.
 
 ```ts
 const result = await ai.image.generate({
@@ -113,7 +113,7 @@ const result = await ai.image.generate({
 await fs.writeFile("puppy.png", Buffer.from(result.image.base64, "base64"))
 ```
 
-Optional fields: `n` (1 to 4 images, default 1), `size`, `quality`, and `outputFormat` (`png`, `jpeg`, or `webp`). The result is `{ id, model, images, image, usage }`, where `image` is the first entry of `images` and each entry is `{ base64, mimeType, revisedPrompt? }`. The gateway does not store image bytes, so save them yourself.
+Optional fields: `n` (1 to 4 images, default 1), `size`, `quality`, and `outputFormat` (`png`, `jpeg`, or `webp`); Gemini models ignore `size`, `quality`, and `outputFormat`. The result is `{ id, model, images, image, usage }`, where `image` is the first entry of `images` and each entry is `{ base64, mimeType, revisedPrompt? }`. The gateway does not store image bytes, so save them yourself.
 
 See [Image Generation](https://ainvoker.com/docs/image-generate).
 
