@@ -146,7 +146,10 @@ Failures throw `AInvokerError` (`status`, `code`, `message`, and `body` when the
 | 404 | `NOT_FOUND` | Unknown model |
 | 429 | `RATE_LIMIT_EXCEEDED` | Monthly request or token quota |
 | 500 | `INTERNAL_ERROR` | Unexpected server error |
-| 502 | `UPSTREAM_ERROR` | Upstream provider failed |
+| 400 / 502 | `UPSTREAM_ERROR` | Provider rejected the request or returned an unusable reply |
+| 503 | `PROVIDER_UNAVAILABLE` | Provider overloaded or unreachable; safe to retry |
+
+The gateway retries a provider once before returning `PROVIDER_UNAVAILABLE`, and the SDK retries that code up to `maxRetries` times (default `2`) with a short backoff. Set `maxRetries: 0` to handle it yourself. Each request that reaches AInvoker counts toward your monthly request limit, including failed ones.
 
 Client-side codes (no HTTP success body): `NETWORK_ERROR`, `INVALID_RESPONSE`, `HTTP_ERROR`.
 
@@ -156,7 +159,12 @@ See [Errors](https://ainvoker.com/docs/errors).
 
 Do not put `ain_` keys in frontend code. The supported pattern is: the browser calls your backend, and your server uses this SDK with `AINVOKER_API_KEY`.
 
-Direct browser calls also need the app origin under **Project → Settings → Allowed app URLs** (exact scheme, host, and port). Node and other server calls have no `Origin` header and do not need an entry. Origin allowlisting does not hide a key shipped in a bundle.
+Keys are created as either **Server** (default) or **Browser**, and the type cannot be changed later:
+
+- **Server** keys are for Node and other server calls. Any request with an `Origin` header is rejected with `403 ORIGIN_NOT_ALLOWED`.
+- **Browser** keys are for direct browser calls. The app origin must be listed under **Project → Settings → Allowed app URLs** (exact scheme, host, and port). Requests without an `Origin` get `403 ORIGIN_REQUIRED`; unlisted origins get `403 ORIGIN_NOT_ALLOWED`.
+
+Origin allowlisting does not hide a key shipped in a bundle, and a script outside a browser can fake the `Origin` header. Give browser keys minimal permissions and an expiry.
 
 See [Browser usage](https://ainvoker.com/docs/sdk/browser).
 

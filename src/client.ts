@@ -5,6 +5,7 @@ import { TextResource } from "./resources/text.js"
 import type { AInvokerOptions } from "./types.js"
 
 const DEFAULT_BASE_URL = "https://api.ainvoker.dev"
+const DEFAULT_MAX_RETRIES = 2
 
 /**
  * Official AInvoker SDK client.
@@ -29,9 +30,15 @@ export class AInvoker {
       throw new Error("AInvoker: apiKey is required")
     }
 
+    const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES
+    if (!Number.isInteger(maxRetries) || maxRetries < 0) {
+      throw new Error("AInvoker: maxRetries must be a non-negative integer")
+    }
+
     const http = new HttpClient({
       apiKey: options.apiKey,
       baseUrl: options.baseUrl ?? DEFAULT_BASE_URL,
+      maxRetries,
     })
 
     this.text = new TextResource(http)

@@ -15,6 +15,13 @@ export interface AInvokerOptions {
    * Override for staging/production or a custom deployment.
    */
   baseUrl?: string
+
+  /**
+   * Extra attempts when the model provider is overloaded (`PROVIDER_UNAVAILABLE`),
+   * waiting 1s, then 2s, and so on. Defaults to `2`; set `0` to disable.
+   * Each attempt counts toward your monthly request limit.
+   */
+  maxRetries?: number
 }
 
 /**

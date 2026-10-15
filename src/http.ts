@@ -5,7 +5,10 @@ import type { DataEnvelope, TextStreamEvent, ToolCall } from "./types.js"
 export interface HttpClientOptions {
   apiKey: string
   baseUrl: string
+  maxRetries: number
 }
+
+const RETRY_BASE_DELAY_MS = 1000
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object"
@@ -20,6 +23,33 @@ function parseErrorPayload(json: unknown): { code: AInvokerErrorCode; message: s
     return null
   }
   return { code, message }
+}
+
+function parseJsonBody(status: number, text: string): unknown {
+  if (text.length === 0) {
+    return undefined
+  }
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    throw new AInvokerError(status, "INVALID_RESPONSE", "Response body was not valid JSON", text)
+  }
+}
+
+async function errorFromResponse(response: Response): Promise<AInvokerError> {
+  let json: unknown
+  try {
+    json = parseJsonBody(response.status, await response.text())
+  } catch (err) {
+    return err as AInvokerError
+  }
+  const parsed = parseErrorPayload(json)
+  return new AInvokerError(
+    response.status,
+    parsed?.code ?? "HTTP_ERROR",
+    parsed?.message ?? `Request failed with status ${response.status}`,
+    json,
+  )
 }
 
 function hasDataEnvelope(json: unknown): json is DataEnvelope<unknown> {
@@ -243,10 +273,12 @@ async function* parseTextStreamBody(
 export class HttpClient {
   private readonly apiKey: string
   private readonly baseUrl: string
+  private readonly maxRetries: number
 
   constructor(options: HttpClientOptions) {
     this.apiKey = options.apiKey
     this.baseUrl = options.baseUrl.replace(/\/+$/, "")
+    this.maxRetries = options.maxRetries
   }
 
   private urlFor(path: string): string {
@@ -254,51 +286,49 @@ export class HttpClient {
   }
 
   /**
+   * POST JSON and return a 2xx response. Non-2xx throws {@link AInvokerError};
+   * `PROVIDER_UNAVAILABLE` is retried first, since the provider never ran the request.
+   */
+  private async send(path: string, body: unknown, accept: string): Promise<Response> {
+    const url = this.urlFor(path)
+    const payload = JSON.stringify(body)
+
+    for (let attempt = 0; ; attempt++) {
+      let response: Response
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${this.apiKey}`,
+            "Content-Type": "application/json",
+            Accept: accept,
+          },
+          body: payload,
+        })
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : "Network request failed"
+        throw new AInvokerError(0, "NETWORK_ERROR", message)
+      }
+
+      if (response.ok) {
+        return response
+      }
+
+      const error = await errorFromResponse(response)
+      if (error.code === "PROVIDER_UNAVAILABLE" && attempt < this.maxRetries) {
+        await new Promise((resolve) => setTimeout(resolve, RETRY_BASE_DELAY_MS * 2 ** attempt))
+        continue
+      }
+      throw error
+    }
+  }
+
+  /**
    * POST JSON to a path under `baseUrl`. Unwraps `{ data: T }` on success.
    */
   async post<T>(path: string, body: unknown): Promise<T> {
-    const url = this.urlFor(path)
-
-    let response: Response
-    try {
-      response = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(body),
-      })
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Network request failed"
-      throw new AInvokerError(0, "NETWORK_ERROR", message)
-    }
-
-    const text = await response.text()
-    let json: unknown = undefined
-    if (text.length > 0) {
-      try {
-        json = JSON.parse(text) as unknown
-      } catch {
-        throw new AInvokerError(
-          response.status,
-          "INVALID_RESPONSE",
-          "Response body was not valid JSON",
-          text,
-        )
-      }
-    }
-
-    if (!response.ok) {
-      const parsed = parseErrorPayload(json)
-      throw new AInvokerError(
-        response.status,
-        parsed?.code ?? "HTTP_ERROR",
-        parsed?.message ?? `Request failed with status ${response.status}`,
-        json,
-      )
-    }
+    const response = await this.send(path, body, "application/json")
+    const json = parseJsonBody(response.status, await response.text())
 
     if (!hasDataEnvelope(json)) {
       throw new AInvokerError(
@@ -317,47 +347,7 @@ export class HttpClient {
    * Does not unwrap a `{ data }` envelope. Non-2xx before the stream throws like {@link post}.
    */
   async *postStream(path: string, body: unknown): AsyncGenerator<TextStreamEvent> {
-    const url = this.urlFor(path)
-
-    let response: Response
-    try {
-      response = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-        },
-        body: JSON.stringify(body),
-      })
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Network request failed"
-      throw new AInvokerError(0, "NETWORK_ERROR", message)
-    }
-
-    if (!response.ok) {
-      const text = await response.text()
-      let json: unknown = undefined
-      if (text.length > 0) {
-        try {
-          json = JSON.parse(text) as unknown
-        } catch {
-          throw new AInvokerError(
-            response.status,
-            "INVALID_RESPONSE",
-            "Response body was not valid JSON",
-            text,
-          )
-        }
-      }
-      const parsed = parseErrorPayload(json)
-      throw new AInvokerError(
-        response.status,
-        parsed?.code ?? "HTTP_ERROR",
-        parsed?.message ?? `Request failed with status ${response.status}`,
-        json,
-      )
-    }
+    const response = await this.send(path, body, "text/event-stream")
 
     if (!response.body) {
       throw new AInvokerError(

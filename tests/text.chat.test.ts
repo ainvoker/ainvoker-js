@@ -119,6 +119,19 @@ describe("ai.text.chat", () => {
   })
 
   it("rejects cross-provider catalog literals at compile time", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () =>
+        jsonResponse({
+          data: {
+            id: "req_1",
+            model: "openai/gpt-4o-mini",
+            message: { role: "assistant", content: "ok" },
+            usage: null,
+          },
+        }),
+      ),
+    )
     const ai = new AInvoker({ apiKey: "ain_test_key", baseUrl: "http://localhost:3000" })
 
     // @ts-expect-error openai provider cannot take a Gemini model name
@@ -335,5 +348,84 @@ describe("ai.text.chat", () => {
 
   it("rejects an empty apiKey", () => {
     expect(() => new AInvoker({ apiKey: "   " })).toThrow(/apiKey is required/)
+  })
+
+  describe("PROVIDER_UNAVAILABLE retries", () => {
+    const unavailable = () =>
+      jsonResponse(
+        { error: { code: "PROVIDER_UNAVAILABLE", message: "This model is busy" } },
+        503,
+      )
+    const success = () =>
+      jsonResponse({
+        data: {
+          id: "req_retry",
+          model: "gemini/gemini-3.5-flash-lite",
+          message: { role: "assistant", content: "Hi" },
+          usage: null,
+        },
+      })
+    const params = {
+      model: "gemini-3.5-flash-lite",
+      messages: [{ role: "user" as const, content: "Hi" }],
+    }
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it("retries with backoff and returns the eventual success", async () => {
+      vi.useFakeTimers()
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(unavailable())
+        .mockResolvedValueOnce(unavailable())
+        .mockResolvedValueOnce(success())
+      vi.stubGlobal("fetch", fetchMock)
+
+      const pending = new AInvoker({ apiKey: "ain_test_key" }).text.chat(params)
+      await vi.runAllTimersAsync()
+
+      await expect(pending).resolves.toMatchObject({ id: "req_retry" })
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    })
+
+    it("throws after maxRetries attempts", async () => {
+      vi.useFakeTimers()
+      const fetchMock = vi.fn().mockImplementation(async () => unavailable())
+      vi.stubGlobal("fetch", fetchMock)
+
+      const assertion = expect(
+        new AInvoker({ apiKey: "ain_test_key", maxRetries: 1 }).text.chat(params),
+      ).rejects.toMatchObject({ status: 503, code: "PROVIDER_UNAVAILABLE" })
+      await vi.runAllTimersAsync()
+      await assertion
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it("does not retry when maxRetries is 0 or the error is not PROVIDER_UNAVAILABLE", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(unavailable())
+        .mockResolvedValueOnce(
+          jsonResponse({ error: { code: "UPSTREAM_ERROR", message: "bad request" } }, 400),
+        )
+      vi.stubGlobal("fetch", fetchMock)
+
+      await expect(
+        new AInvoker({ apiKey: "ain_test_key", maxRetries: 0 }).text.chat(params),
+      ).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" })
+      await expect(new AInvoker({ apiKey: "ain_test_key" }).text.chat(params)).rejects.toMatchObject(
+        { code: "UPSTREAM_ERROR" },
+      )
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it("rejects a negative maxRetries", () => {
+      expect(() => new AInvoker({ apiKey: "ain_test_key", maxRetries: -1 })).toThrow(
+        /maxRetries/,
+      )
+    })
   })
 })
